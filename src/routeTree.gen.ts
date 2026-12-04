@@ -24,6 +24,7 @@ import { Route as SeriesRouteImport } from './routes/series'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WatchedRouteImport } from './routes/watched'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
+import { Route as ReleaseTmdbIdRouteImport } from './routes/release.$tmdbId'
 import { Route as TitleIdRouteImport } from './routes/title.$id'
 import { Route as MediaTypeTmdbIdRouteImport } from './routes/media.$type.$tmdbId'
 import { Route as ApiPublicCronTmdbSyncRouteImport } from './routes/api/public/cron/tmdb-sync'
@@ -103,6 +104,11 @@ const WatchlistRoute = WatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReleaseTmdbIdRoute = ReleaseTmdbIdRouteImport.update({
+  id: '/release/$tmdbId',
+  path: '/release/$tmdbId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TitleIdRoute = TitleIdRouteImport.update({
   id: '/title/$id',
   path: '/title/$id',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/watched': typeof WatchedRoute
   '/watchlist': typeof WatchlistRoute
+  '/release/$tmdbId': typeof ReleaseTmdbIdRoute
   '/title/$id': typeof TitleIdRoute
   '/media/$type/$tmdbId': typeof MediaTypeTmdbIdRoute
   '/api/public/cron/tmdb-sync': typeof ApiPublicCronTmdbSyncRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/watched': typeof WatchedRoute
   '/watchlist': typeof WatchlistRoute
+  '/release/$tmdbId': typeof ReleaseTmdbIdRoute
   '/title/$id': typeof TitleIdRoute
   '/media/$type/$tmdbId': typeof MediaTypeTmdbIdRoute
   '/api/public/cron/tmdb-sync': typeof ApiPublicCronTmdbSyncRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/watched': typeof WatchedRoute
   '/watchlist': typeof WatchlistRoute
+  '/release/$tmdbId': typeof ReleaseTmdbIdRoute
   '/title/$id': typeof TitleIdRoute
   '/media/$type/$tmdbId': typeof MediaTypeTmdbIdRoute
   '/api/public/cron/tmdb-sync': typeof ApiPublicCronTmdbSyncRoute
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/watched'
     | '/watchlist'
+    | '/release/$tmdbId'
     | '/title/$id'
     | '/media/$type/$tmdbId'
     | '/api/public/cron/tmdb-sync'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/watched'
     | '/watchlist'
+    | '/release/$tmdbId'
     | '/title/$id'
     | '/media/$type/$tmdbId'
     | '/api/public/cron/tmdb-sync'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/watched'
     | '/watchlist'
+    | '/release/$tmdbId'
     | '/title/$id'
     | '/media/$type/$tmdbId'
     | '/api/public/cron/tmdb-sync'
@@ -259,6 +271,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   WatchedRoute: typeof WatchedRoute
   WatchlistRoute: typeof WatchlistRoute
+  ReleaseTmdbIdRoute: typeof ReleaseTmdbIdRoute
   TitleIdRoute: typeof TitleIdRoute
   MediaTypeTmdbIdRoute: typeof MediaTypeTmdbIdRoute
   ApiPublicCronTmdbSyncRoute: typeof ApiPublicCronTmdbSyncRoute
@@ -371,6 +384,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/release/$tmdbId': {
+      id: '/release/$tmdbId'
+      path: '/release/$tmdbId'
+      fullPath: '/release/$tmdbId'
+      preLoaderRoute: typeof ReleaseTmdbIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/title/$id': {
       id: '/title/$id'
       path: '/title/$id'
@@ -411,6 +431,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   WatchedRoute: WatchedRoute,
   WatchlistRoute: WatchlistRoute,
+  ReleaseTmdbIdRoute: ReleaseTmdbIdRoute,
   TitleIdRoute: TitleIdRoute,
   MediaTypeTmdbIdRoute: MediaTypeTmdbIdRoute,
   ApiPublicCronTmdbSyncRoute: ApiPublicCronTmdbSyncRoute,

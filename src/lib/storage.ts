@@ -1,29 +1,4 @@
-/**
- * LocalStorage access layer for CineAI.
- *
- * ⚠️ PROTOTYPE ONLY — this is a browser-only demo "database". Passwords are
- * hashed with a weak, non-cryptographic digest purely so plaintext is not
- * sitting in devtools; this is NOT production-grade security. For production,
- * replace this module with a real backend (Lovable Cloud / Supabase / Firebase)
- * — every consumer only touches the exported functions below, so swapping the
- * implementation does not require touching UI code.
- */
-
-const KEYS = {
-  users: "cineai_users",
-  currentUser: "cineai_current_user",
-  theme: "cineai_theme",
-  data: (userId: string) => `cineai_userdata_${userId}`,
-} as const;
-
-export interface StoredUser {
-  id: string;
-  name: string;
-  email: string;
-  passwordHash: string;
-  avatar?: string | undefined;
-  createdAt: string;
-}
+import { supabase } from "@/integrations/supabase/client";
 
 export interface Preferences {
   genres: string[];
@@ -46,14 +21,15 @@ export interface WatchedEntry {
   date: string;
 }
 
-/** In-progress playback for a title. `seconds` is the resume position. */
 export interface ProgressEntry {
   seconds: number;
-  runtime: number; // total minutes at the time of tracking
+  runtime: number;
   updatedAt: string;
 }
 
-export type FeedbackValue = "like" | "dislike";
+export type FeedbackValue =
+  | "like"
+  | "dislike";
 
 export interface AppNotification {
   id: string;
@@ -65,114 +41,414 @@ export interface AppNotification {
 export interface UserData {
   favorites: string[];
   watchlist: string[];
-  /** Append-only viewing log — the same title can appear once per viewing. */
   watched: WatchedEntry[];
   recentlyViewed: string[];
   searchHistory: string[];
   preferences: Preferences;
   targets: Targets;
   notifications: AppNotification[];
-  /** Continue Watching state, keyed by title id. */
-  progress: Record<string, ProgressEntry>;
-  /** 👍 / 👎 signals used to tune recommendations. */
-  feedback: Record<string, FeedbackValue>;
+  progress: Record<
+    string,
+    ProgressEntry
+  >;
+  feedback: Record<
+    string,
+    FeedbackValue
+  >;
 }
 
-export const defaultUserData = (): UserData => ({
-  favorites: [],
-  watchlist: [],
-  watched: [],
-  recentlyViewed: [],
-  searchHistory: [],
-  preferences: {
-    genres: [],
-    languages: [],
-    yearFrom: 1980,
-    yearTo: new Date().getFullYear(),
-    notifications: true,
-    autoplay: false,
-    uiLanguage: "English",
-  },
-  targets: { movies: 10, series: 2, hours: 20 },
-  notifications: [
-    {
-      id: "welcome",
-      text: "Welcome to CineAI — your AI picks are ready on the home page.",
-      date: new Date().toISOString(),
-      read: false,
+export const defaultUserData =
+  (): UserData => ({
+    favorites: [],
+    watchlist: [],
+    watched: [],
+    recentlyViewed: [],
+    searchHistory: [],
+    preferences: {
+      genres: [],
+      languages: [],
+      yearFrom: 1980,
+      yearTo:
+        new Date().getFullYear(),
+      notifications: true,
+      autoplay: false,
+      uiLanguage: "English",
     },
-  ],
-  progress: {},
-  feedback: {},
-});
+    targets: {
+      movies: 10,
+      series: 2,
+      hours: 20,
+    },
+    notifications: [
+      {
+        id: "welcome",
+        text:
+          "Welcome to CineAI — your AI picks are ready on the home page.",
+        date:
+          new Date().toISOString(),
+        read: false,
+      },
+    ],
+    progress: {},
+    feedback: {},
+  });
 
-const available = () => {
-  try {
-    if (typeof window === "undefined") return false;
-    window.localStorage.setItem("__cineai_probe", "1");
-    window.localStorage.removeItem("__cineai_probe");
-    return true;
-  } catch {
-    return false;
+export const storageAvailable =
+  () =>
+    typeof window !== "undefined";
+
+export async function getUserData(
+  userId: string,
+): Promise<UserData> {
+  const base =
+    defaultUserData();
+
+  const [
+    favorites,
+    watchlist,
+    history,
+    progress,
+    feedback,
+    settings,
+  ] = await Promise.all([
+    supabase
+      .from("favorites")
+      .select("movie_id")
+      .eq("user_id", userId),
+
+    supabase
+      .from("watchlist")
+      .select("movie_id")
+      .eq("user_id", userId),
+
+    supabase
+      .from("watch_history")
+      .select(
+        "movie_id, watched_at",
+      )
+      .eq("user_id", userId)
+      .order("watched_at", {
+        ascending: false,
+      }),
+
+    supabase
+      .from("watch_progress")
+      .select(
+        "movie_id, seconds, runtime, updated_at",
+      )
+      .eq("user_id", userId),
+
+    supabase
+      .from("movie_feedback")
+      .select(
+        "movie_id, feedback",
+      )
+      .eq("user_id", userId),
+
+    supabase
+      .from("user_settings")
+      .select(
+        "preferences, targets, search_history, recently_viewed",
+      )
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+
+  const data =
+    { ...base };
+
+  data.favorites =
+    (favorites.data ?? []).map(
+      (row) => row.movie_id,
+    );
+
+  data.watchlist =
+    (watchlist.data ?? []).map(
+      (row) => row.movie_id,
+    );
+
+  data.watched =
+    (history.data ?? []).map(
+      (row) => ({
+        id: row.movie_id,
+        date: row.watched_at,
+      }),
+    );
+
+  for (const row of
+    progress.data ?? []) {
+    data.progress[row.movie_id] = {
+      seconds: row.seconds,
+      runtime: row.runtime,
+      updatedAt:
+        row.updated_at,
+    };
   }
-};
 
-export const storageAvailable = available;
-
-function read<T>(key: string, fallback: T): T {
-  if (!available()) return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
+  for (const row of
+    feedback.data ?? []) {
+    if (
+      row.feedback === "like" ||
+      row.feedback === "dislike"
+    ) {
+      data.feedback[row.movie_id] =
+        row.feedback;
+    }
   }
+
+  if (settings.data) {
+    data.preferences = {
+      ...data.preferences,
+      ...(settings.data
+        .preferences as Partial<Preferences>),
+    };
+
+    data.targets = {
+      ...data.targets,
+      ...(settings.data
+        .targets as Partial<Targets>),
+    };
+
+    data.searchHistory =
+      Array.isArray(
+        settings.data.search_history,
+      )
+        ? (settings.data
+            .search_history as string[])
+        : [];
+
+    data.recentlyViewed =
+      Array.isArray(
+        settings.data.recently_viewed,
+      )
+        ? (settings.data
+            .recently_viewed as string[])
+        : [];
+  }
+
+  return data;
 }
 
-function write(key: string, value: unknown) {
-  if (!available()) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* quota / private mode — fail silently, UI keeps working in memory */
-  }
+export async function saveUserData(
+  userId: string,
+  data: UserData,
+) {
+  await Promise.all([
+    saveFavorites(
+      userId,
+      data.favorites,
+    ),
+
+    saveWatchlist(
+      userId,
+      data.watchlist,
+    ),
+
+    saveHistory(
+      userId,
+      data.watched,
+    ),
+
+    saveProgress(
+      userId,
+      data.progress,
+    ),
+
+    saveFeedback(
+      userId,
+      data.feedback,
+    ),
+
+    supabase
+      .from("user_settings")
+      .upsert(
+        {
+          user_id: userId,
+          preferences:
+            data.preferences,
+          targets: data.targets,
+          search_history:
+            data.searchHistory,
+          recently_viewed:
+            data.recentlyViewed,
+          updated_at:
+            new Date().toISOString(),
+        },
+        {
+          onConflict: "user_id",
+        },
+      ),
+  ]);
 }
 
-/** Non-cryptographic digest. Demo only — see file header. */
-export function weakHash(input: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+async function saveFavorites(
+  userId: string,
+  ids: string[],
+) {
+  await supabase
+    .from("favorites")
+    .delete()
+    .eq("user_id", userId);
+
+  if (!ids.length) return;
+
+  await supabase
+    .from("favorites")
+    .insert(
+      ids.map((movie_id) => ({
+        user_id: userId,
+        movie_id,
+      })),
+    );
 }
 
-export const getUsers = () => read<StoredUser[]>(KEYS.users, []);
-export const saveUsers = (users: StoredUser[]) => write(KEYS.users, users);
+async function saveWatchlist(
+  userId: string,
+  ids: string[],
+) {
+  await supabase
+    .from("watchlist")
+    .delete()
+    .eq("user_id", userId);
 
-export const getCurrentUserId = () => read<string | null>(KEYS.currentUser, null);
-export const setCurrentUserId = (id: string | null) => write(KEYS.currentUser, id);
+  if (!ids.length) return;
 
-export const getUserData = (userId: string): UserData => {
-  const stored = read<Partial<UserData>>(KEYS.data(userId), {});
-  const base = defaultUserData();
-  return {
-    ...base,
-    ...stored,
-    preferences: { ...base.preferences, ...(stored.preferences ?? {}) },
-    targets: { ...base.targets, ...(stored.targets ?? {}) },
-  };
-};
+  await supabase
+    .from("watchlist")
+    .insert(
+      ids.map((movie_id) => ({
+        user_id: userId,
+        movie_id,
+      })),
+    );
+}
 
-export const saveUserData = (userId: string, data: UserData) => write(KEYS.data(userId), data);
-export const clearUserData = (userId: string) => {
-  if (available()) window.localStorage.removeItem(KEYS.data(userId));
-};
+async function saveHistory(
+  userId: string,
+  entries: WatchedEntry[],
+) {
+  await supabase
+    .from("watch_history")
+    .delete()
+    .eq("user_id", userId);
 
-export const getTheme = () => read<"light" | "dark">(KEYS.theme, "light");
-export const setTheme = (theme: "light" | "dark") => write(KEYS.theme, theme);
+  if (!entries.length) return;
+
+  await supabase
+    .from("watch_history")
+    .insert(
+      entries.map((entry) => ({
+        user_id: userId,
+        movie_id: entry.id,
+        watched_at: entry.date,
+      })),
+    );
+}
+
+async function saveProgress(
+  userId: string,
+  progress: Record<
+    string,
+    ProgressEntry
+  >,
+) {
+  await supabase
+    .from("watch_progress")
+    .delete()
+    .eq("user_id", userId);
+
+  const rows = Object.entries(
+    progress,
+  ).map(
+    ([movie_id, value]) => ({
+      user_id: userId,
+      movie_id,
+      seconds: Math.round(
+        value.seconds,
+      ),
+      runtime: Math.round(
+        value.runtime,
+      ),
+      updated_at:
+        value.updatedAt,
+    }),
+  );
+
+  if (!rows.length) return;
+
+  await supabase
+    .from("watch_progress")
+    .insert(rows);
+}
+
+async function saveFeedback(
+  userId: string,
+  feedback: Record<
+    string,
+    FeedbackValue
+  >,
+) {
+  await supabase
+    .from("movie_feedback")
+    .delete()
+    .eq("user_id", userId);
+
+  const rows = Object.entries(
+    feedback,
+  ).map(
+    ([movie_id, value]) => ({
+      user_id: userId,
+      movie_id,
+      feedback: value,
+      updated_at:
+        new Date().toISOString(),
+    }),
+  );
+
+  if (!rows.length) return;
+
+  await supabase
+    .from("movie_feedback")
+    .insert(rows);
+}
+
+export async function clearUserData(
+  userId: string,
+) {
+  await Promise.all([
+    supabase
+      .from("favorites")
+      .delete()
+      .eq("user_id", userId),
+
+    supabase
+      .from("watchlist")
+      .delete()
+      .eq("user_id", userId),
+
+    supabase
+      .from("watch_history")
+      .delete()
+      .eq("user_id", userId),
+
+    supabase
+      .from("watch_progress")
+      .delete()
+      .eq("user_id", userId),
+
+    supabase
+      .from("movie_feedback")
+      .delete()
+      .eq("user_id", userId),
+
+    supabase
+      .from("movie_ratings")
+      .delete()
+      .eq("user_id", userId),
+
+    supabase
+      .from("user_settings")
+      .delete()
+      .eq("user_id", userId),
+  ]);
+}
