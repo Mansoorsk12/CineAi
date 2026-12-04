@@ -452,3 +452,29 @@ export async function clearUserData(
       .eq("user_id", userId),
   ]);
 }
+// Theme preferences
+export function getTheme(): "light" | "dark" {
+  if (typeof window === "undefined") {
+    return "light";
+  }
+
+  try {
+    const theme = localStorage.getItem("cineai_theme");
+
+    return theme === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+export function setTheme(theme: "light" | "dark"): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    localStorage.setItem("cineai_theme", theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
