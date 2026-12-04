@@ -19,6 +19,7 @@ import { Route as GenresRouteImport } from './routes/genres'
 import { Route as MoviesRouteImport } from './routes/movies'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RequestsRouteImport } from './routes/requests'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SeriesRouteImport } from './routes/series'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -78,6 +79,11 @@ const RequestsRoute = RequestsRouteImport.update({
   path: '/requests',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/movies': typeof MoviesRoute
   '/profile': typeof ProfileRoute
   '/requests': typeof RequestsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
   '/settings': typeof SettingsRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/movies': typeof MoviesRoute
   '/profile': typeof ProfileRoute
   '/requests': typeof RequestsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
   '/settings': typeof SettingsRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/movies': typeof MoviesRoute
   '/profile': typeof ProfileRoute
   '/requests': typeof RequestsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
   '/settings': typeof SettingsRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/movies'
     | '/profile'
     | '/requests'
+    | '/reset-password'
     | '/search'
     | '/series'
     | '/settings'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/movies'
     | '/profile'
     | '/requests'
+    | '/reset-password'
     | '/search'
     | '/series'
     | '/settings'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/movies'
     | '/profile'
     | '/requests'
+    | '/reset-password'
     | '/search'
     | '/series'
     | '/settings'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   MoviesRoute: typeof MoviesRoute
   ProfileRoute: typeof ProfileRoute
   RequestsRoute: typeof RequestsRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
   SeriesRoute: typeof SeriesRoute
   SettingsRoute: typeof SettingsRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RequestsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   MoviesRoute: MoviesRoute,
   ProfileRoute: ProfileRoute,
   RequestsRoute: RequestsRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,
   SeriesRoute: SeriesRoute,
   SettingsRoute: SettingsRoute,

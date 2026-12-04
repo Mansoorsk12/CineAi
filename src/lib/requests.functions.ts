@@ -48,7 +48,7 @@ export const VERIFY_ERROR =
 
 export const submitMediaRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
+  .validator((input: {
     title: string;
     mediaType: "movie" | "tv";
     tmdbRef?: string;
@@ -135,7 +135,7 @@ export const submitMediaRequest = createServerFn({ method: "POST" })
 /** Live TMDB preview so the user can confirm before submitting. */
 export const previewMediaRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { query: string }) => ({ query: String(input?.query ?? "").trim().slice(0, 120) }))
+  .validator((input: { query: string }) => ({ query: String(input?.query ?? "").trim().slice(0, 120) }))
   .handler(async ({ data }) => {
     if (data.query.length < 2) return { results: [] };
     const { searchTmdb } = await import("./tmdb.server");

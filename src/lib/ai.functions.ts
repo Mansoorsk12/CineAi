@@ -8,7 +8,7 @@ const Input = z.object({
 });
 
 export const recommendWithAi = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => Input.parse(data))
+  .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<AiReply | { error: string }> => {
     try {
       const reply = await askAssistant(data.prompt, data.profile);

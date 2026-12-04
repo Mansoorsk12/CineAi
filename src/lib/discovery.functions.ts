@@ -127,7 +127,7 @@ export const getHomeSections = createServerFn({ method: "GET" }).handler(
 
 /** Filtered browse for /discover. Public. */
 export const discoverMedia = createServerFn({ method: "GET" })
-  .inputValidator((input: MediaFilters) => input ?? {})
+  .validator((input: MediaFilters) => input ?? {})
   .handler(async ({ data }): Promise<{ items: MediaItem[]; total: number }> => {
     const { publicSupabase } = await import("./supabase-public.server");
     const db = publicSupabase();
@@ -170,7 +170,7 @@ export interface SearchResults {
  * by person (actor or director) and the best verified results are imported.
  */
 export const searchMedia = createServerFn({ method: "GET" })
-  .inputValidator((input: { q: string; importResults?: boolean }) => ({
+  .validator((input: { q: string; importResults?: boolean }) => ({
     q: String(input?.q ?? "").trim().slice(0, 120),
     importResults: input?.importResults !== false,
   }))
@@ -301,7 +301,7 @@ export const searchMedia = createServerFn({ method: "GET" })
 
 /** Detail lookup; imports from TMDB on a local miss. Public. */
 export const getMediaDetail = createServerFn({ method: "GET" })
-  .inputValidator((input: { type: "movie" | "tv"; tmdbId: number }) => ({
+  .validator((input: { type: "movie" | "tv"; tmdbId: number }) => ({
     type: input.type === "tv" ? ("tv" as const) : ("movie" as const),
     tmdbId: Number(input.tmdbId),
   }))

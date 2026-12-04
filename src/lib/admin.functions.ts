@@ -115,7 +115,7 @@ export const getAdminStats = createServerFn({ method: "GET" })
 
 export const listAllRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input?: { status?: string }) => ({ status: input?.status ?? "" }))
+  .validator((input?: { status?: string }) => ({ status: input?.status ?? "" }))
   .handler(async ({ data, context }): Promise<MediaRequestRow[]> => {
     await assertAdmin(context);
     let q = context.supabase
@@ -131,7 +131,7 @@ export const listAllRequests = createServerFn({ method: "GET" })
 /** Approve: re-verify against TMDB, import via the existing engine, mark approved. */
 export const decideRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; decision: "approved" | "rejected" | "reviewing"; note?: string }) => ({
+  .validator((input: { id: string; decision: "approved" | "rejected" | "reviewing"; note?: string }) => ({
     id: String(input.id),
     decision:
       input.decision === "approved" ? ("approved" as const)
@@ -178,7 +178,7 @@ export const decideRequest = createServerFn({ method: "POST" })
 /** Admin catalogue browse (includes hidden rows). */
 export const adminListMedia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input?: { q?: string; page?: number }) => ({
+  .validator((input?: { q?: string; page?: number }) => ({
     q: String(input?.q ?? "").trim().slice(0, 120),
     page: Math.max(1, Number(input?.page ?? 1)),
   }))
@@ -196,7 +196,7 @@ export const adminListMedia = createServerFn({ method: "GET" })
 /** Hide / unhide / feature / unfeature / metadata edit. */
 export const updateMediaItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
+  .validator((input: {
     id: string;
     hidden?: boolean;
     featured?: boolean;
@@ -231,7 +231,7 @@ export const updateMediaItem = createServerFn({ method: "POST" })
 
 export const deleteMediaItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
+  .validator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
     await assertAdmin(context);
     const { error } = await context.supabase.from("media_items").delete().eq("id", data.id);
@@ -241,7 +241,7 @@ export const deleteMediaItem = createServerFn({ method: "POST" })
 /** Re-pull fresh TMDB metadata for one row. */
 export const reimportMediaItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
+  .validator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
     await assertAdmin(context);
     const { data: row } = await context.supabase
@@ -258,7 +258,7 @@ export const reimportMediaItem = createServerFn({ method: "POST" })
 /** Manual sync: daily / telugu / all. */
 export const triggerSync = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input?: { mode?: string }) => ({
+  .validator((input?: { mode?: string }) => ({
     mode:
       input?.mode === "telugu" ? ("telugu" as const)
       : input?.mode === "all" ? ("all" as const)

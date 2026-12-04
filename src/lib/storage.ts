@@ -154,6 +154,18 @@ export async function getUserData(
       .maybeSingle(),
   ]);
 
+  // Stop here if anything failed, so empty data never overwrites saved data.
+  const failed = [
+    favorites,
+    watchlist,
+    history,
+    progress,
+    feedback,
+    settings,
+  ].find((result) => result.error);
+
+  if (failed?.error) throw failed.error;
+
   const data =
     { ...base };
 

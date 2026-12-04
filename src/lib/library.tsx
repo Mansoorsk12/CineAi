@@ -65,20 +65,39 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<UserData>(defaultUserData);
   const loadedFor = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (!user) {
-      loadedFor.current = null;
-      setData(defaultUserData());
-      return;
-    }
-    loadedFor.current = user.id;
-    setData(getUserData(user.id));
-  }, [user]);
+  const userId = user?.id ?? null;
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Persist on every change, scoped to the signed-in user.
+  // Load the signed-in user's library from Supabase.
   useEffect(() => {
-    if (user && loadedFor.current === user.id) saveUserData(user.id, data);
-  }, [user, data]);
+    let cancelled = false;
+    loadedFor.current = null;
+    setData(defaultUserData());
+    if (!userId) return;
+
+    getUserData(userId)
+      .then((loaded) => {
+        if (cancelled) return;
+        loadedFor.current = userId;
+        setData(loaded);
+      })
+      .catch((error) => {
+        console.error("Could not load your library", error);
+        toast.error("Could not load your library. Please refresh the page.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Save changes one at a time, and only after a successful load.
+  useEffect(() => {
+    if (!userId || loadedFor.current !== userId) return;
+    saveQueue.current = saveQueue.current
+      .then(() => saveUserData(userId, data))
+      .catch((error) => console.error("Could not save your library", error));
+  }, [userId, data]);
 
   const update = useCallback((fn: (d: UserData) => UserData) => setData(fn), []);
 
