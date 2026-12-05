@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { byId, imdbUrl } from "@/data/catalog";
 import { syncDbTitles } from "@/data/db-catalog";
-import { getLiveCatalog } from "@/lib/live-catalog.functions";
+import { loadDbTitles } from "@/data/load-db-titles";
 import {
   backdropUrl,
   castOf,
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/title/$id")({
   loader: async ({ params }) => {
     let title = byId(params.id);
     if (!title && params.id.startsWith("tmdb-")) {
-      syncDbTitles(await getLiveCatalog());
+      syncDbTitles(await loadDbTitles());
       title = byId(params.id);
     }
     if (!title) throw notFound();

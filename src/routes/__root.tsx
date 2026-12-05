@@ -17,7 +17,7 @@ import { LibraryProvider } from "@/lib/library";
 import { ThemeProvider } from "@/lib/theme";
 import { Toaster } from "@/components/ui/sonner";
 import { syncDbTitles } from "@/data/db-catalog";
-import { getLiveCatalog } from "@/lib/live-catalog.functions";
+import { loadDbTitles } from "@/data/load-db-titles";
 
 function NotFoundComponent() {
   return (
@@ -112,7 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
-  loader: () => getLiveCatalog().catch(() => []),
+  loader: () => loadDbTitles().catch(() => []),
   staleTime: 60_000,
   shellComponent: RootShell,
   component: RootComponent,
