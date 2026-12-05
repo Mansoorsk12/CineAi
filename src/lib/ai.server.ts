@@ -2,6 +2,7 @@
  * Server-only AI helper. The Lovable AI key never leaves the server.
  */
 import { CATALOG } from "@/data/catalog";
+import { syncDbTitles } from "@/data/db-catalog";
 
 export interface AiPick {
   id: string;
@@ -23,6 +24,9 @@ export async function askAssistant(
 ): Promise<AiReply | null> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) return null;
+
+  const { fetchLiveRows } = await import("./live-catalog.server");
+  syncDbTitles(await fetchLiveRows());
 
   const system = [
     "You are CineAI Assistant, a warm, concise movie & series curator.",

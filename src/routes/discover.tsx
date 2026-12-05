@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { TitleGrid } from "@/components/TitleCard";
+import { CATALOG } from "@/data/catalog";
+import { searchIndex } from "@/data/media";
+import { useLibrary } from "@/lib/library";
 import { Compass, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MediaGrid } from "@/components/MediaCard";
@@ -15,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { discoverMedia, teluguFirst } from "@/lib/discovery.functions";
+import { discoverMedia, searchMedia, teluguFirst } from "@/lib/discovery.functions";
 import {
   GENRE_OPTIONS,
   INDUSTRY_OPTIONS,
@@ -25,6 +31,8 @@ import {
 } from "@/lib/media-types";
 
 export const Route = createFileRoute("/discover")({
+  validateSearch: (s: Record<string, unknown>): { q?: string } =>
+    typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {},
   head: () => ({
     meta: [
       { title: "Discover Movies & Series — Telugu First | CineAI" },
@@ -44,10 +52,81 @@ export const Route = createFileRoute("/discover")({
   }),
   component: () => (
     <AppShell allowGuests>
-      <DiscoverPage />
+      <DiscoverWithSearch />
     </AppShell>
   ),
 });
+
+function DiscoverWithSearch() {
+  const { q } = Route.useSearch();
+  const lib = useLibrary();
+  const runSearch = useServerFn(searchMedia);
+  const [raw, setRaw] = useState(q ?? "");
+  const [term, setTerm] = useState((q ?? "").trim());
+
+  // Wait until typing pauses before searching.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const next = raw.trim();
+      setTerm(next);
+      if (next.length > 2) lib.addSearch(next);
+    }, 500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raw]);
+
+  // Also asks TMDB for missing titles; new ones go to the admin for approval.
+  useQuery({
+    queryKey: ["tmdb-search", term],
+    queryFn: () => runSearch({ data: { q: term } }),
+    enabled: term.length > 2,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+  const results = words.length
+    ? CATALOG.filter((t) => {
+        const text = searchIndex(t);
+        return words.every((w) => text.includes(w));
+      })
+    : [];
+
+  return (
+    <div className="space-y-6">
+      <Input
+        value={raw}
+        onChange={(e) => setRaw(e.target.value)}
+        placeholder="Search movies, series, actors, directors, genres…"
+        aria-label="Search movies and series"
+        className="h-12 rounded-full px-5 text-base"
+      />
+      {!raw && lib.searchHistory.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          Recent:
+          {lib.searchHistory.slice(0, 6).map((s) => (
+            <button key={s} onClick={() => setRaw(s)}>
+              <Badge variant="outline">{s}</Badge>
+            </button>
+          ))}
+        </div>
+      )}
+      {!term ? (
+        <DiscoverPage />
+      ) : results.length ? (
+        <>
+          <p className="text-sm text-muted-foreground">{results.length} results</p>
+          <TitleGrid items={results} />
+        </>
+      ) : (
+        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+          Nothing on CineAI matches “{term}” yet. If TMDB has it, it will appear after the admin adds
+          it.
+        </p>
+      )}
+    </div>
+  );
+}
 
 const ANY = "any";
 const YEARS = Array.from({ length: 30 }, (_, i) => new Date().getFullYear() + 1 - i);

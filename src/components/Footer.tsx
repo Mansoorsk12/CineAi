@@ -9,15 +9,14 @@ const COLS = [
       { label: "Movies", to: "/movies" },
       { label: "Series", to: "/series" },
       { label: "Genres", to: "/genres" },
-      { label: "Search", to: "/search" },
+      { label: "Discover", to: "/discover" },
     ],
   },
   {
     heading: "Your library",
     links: [
-      { label: "Watchlist", to: "/watchlist" },
+      { label: "My List", to: "/watchlist" },
       { label: "Favourites", to: "/favourites" },
-      { label: "Watched", to: "/watched" },
       { label: "Profile", to: "/profile" },
     ],
   },

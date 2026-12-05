@@ -28,9 +28,8 @@ export const Route = createFileRoute("/series")({
   ),
 });
 
-const SERIES = CATALOG.filter((t) => t.kind === "series");
-
 function SeriesPage() {
+  const SERIES = CATALOG.filter((t) => t.kind === "series");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const results = applyFilters(SERIES, filters);
 

@@ -73,6 +73,7 @@ export type Database = {
           poster_path: string | null
           rating: number
           release_date: string | null
+          review_status: string
           runtime: number | null
           seasons: number | null
           source: string
@@ -106,6 +107,7 @@ export type Database = {
           poster_path?: string | null
           rating?: number
           release_date?: string | null
+          review_status?: string
           runtime?: number | null
           seasons?: number | null
           source?: string
@@ -139,6 +141,7 @@ export type Database = {
           poster_path?: string | null
           rating?: number
           release_date?: string | null
+          review_status?: string
           runtime?: number | null
           seasons?: number | null
           source?: string

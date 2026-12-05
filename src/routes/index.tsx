@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CATALOG, type Title } from "@/data/catalog";
+import { dbTitles } from "@/data/db-catalog";
 import { useLibrary } from "@/lib/library";
 import { recommend, reasonFor } from "@/lib/recommend";
 import { cn } from "@/lib/utils";
@@ -36,10 +37,7 @@ export const Route = createFileRoute("/")({
   ),
 });
 
-const movies = CATALOG.filter((t) => t.kind === "movie");
-const series = CATALOG.filter((t) => t.kind === "series");
-const byGenre = (g: string, list = movies) => list.filter((t) => t.genres.includes(g));
-const telugu = CATALOG.filter((t) => t.language === "Telugu");
+const byGenre = (g: string, list: Title[]) => list.filter((t) => t.genres.includes(g));
 
 const HERO = [
   CATALOG.find((t) => t.id === "rrr")!,
@@ -50,6 +48,9 @@ const HERO = [
 
 function HomePage() {
   const lib = useLibrary();
+  const movies = CATALOG.filter((t) => t.kind === "movie");
+  const series = CATALOG.filter((t) => t.kind === "series");
+  const telugu = CATALOG.filter((t) => t.language === "Telugu");
   const [heroIndex, setHeroIndex] = useState(0);
 
   useEffect(() => {
@@ -71,6 +72,8 @@ function HomePage() {
       <Hero title={hero} index={heroIndex} onSelect={setHeroIndex} />
 
       <GoalPanel />
+
+      <TitleRow title="Newly Added" items={dbTitles().slice(0, 18)} />
 
       <TitleRow title="Trending Now" items={[...movies].sort((a, b) => b.popularity - a.popularity).slice(0, 12)} />
 
@@ -121,13 +124,13 @@ function HomePage() {
       <TitleRow title="Top Rated Movies" items={[...movies].sort((a, b) => b.rating - a.rating).slice(0, 12)} />
       <TitleRow title="Popular Series" items={[...series].sort((a, b) => b.popularity - a.popularity)} />
       <TitleRow title="Telugu Series" items={series.filter((t) => t.language === "Telugu")} />
-      <TitleRow title="Action & Adventure" items={byGenre("Action")} />
-      <TitleRow title="Thriller" items={byGenre("Thriller")} />
-      <TitleRow title="Romance" items={byGenre("Romance")} />
-      <TitleRow title="Comedy" items={byGenre("Comedy")} />
-      <TitleRow title="Sci-Fi" items={byGenre("Sci-Fi")} />
-      <TitleRow title="Horror" items={byGenre("Horror")} />
-      <TitleRow title="Animation" items={byGenre("Animation")} />
+      <TitleRow title="Action & Adventure" items={byGenre("Action", movies)} />
+      <TitleRow title="Thriller" items={byGenre("Thriller", movies)} />
+      <TitleRow title="Romance" items={byGenre("Romance", movies)} />
+      <TitleRow title="Comedy" items={byGenre("Comedy", movies)} />
+      <TitleRow title="Sci-Fi" items={byGenre("Sci-Fi", movies)} />
+      <TitleRow title="Horror" items={byGenre("Horror", movies)} />
+      <TitleRow title="Animation" items={byGenre("Animation", movies)} />
       <TitleRow title="Recently Viewed" items={recent} />
     </div>
   );

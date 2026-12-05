@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  type ErrorComponentProps,   // 👈 add this
   Link,
   createRootRouteWithContext,
   useRouter,
@@ -15,6 +16,8 @@ import { AuthProvider } from "@/lib/auth";
 import { LibraryProvider } from "@/lib/library";
 import { ThemeProvider } from "@/lib/theme";
 import { Toaster } from "@/components/ui/sonner";
+import { syncDbTitles } from "@/data/db-catalog";
+import { getLiveCatalog } from "@/lib/live-catalog.functions";
 
 function NotFoundComponent() {
   return (
@@ -38,7 +41,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -109,6 +112,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
+  loader: () => getLiveCatalog().catch(() => []),
+  staleTime: 60_000,
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -131,6 +136,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Must run before any page renders.
+  syncDbTitles(Route.useLoaderData() ?? []);
 
   return (
     <QueryClientProvider client={queryClient}>

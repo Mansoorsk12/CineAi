@@ -8,6 +8,8 @@ import { CastSection, PersonLink } from "@/components/CastSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { byId, imdbUrl } from "@/data/catalog";
+import { syncDbTitles } from "@/data/db-catalog";
+import { getLiveCatalog } from "@/lib/live-catalog.functions";
 import {
   backdropUrl,
   castOf,
@@ -26,8 +28,12 @@ import { similarTo } from "@/lib/recommend";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/title/$id")({
-  loader: ({ params }) => {
-    const title = byId(params.id);
+  loader: async ({ params }) => {
+    let title = byId(params.id);
+    if (!title && params.id.startsWith("tmdb-")) {
+      syncDbTitles(await getLiveCatalog());
+      title = byId(params.id);
+    }
     if (!title) throw notFound();
     return { title };
   },

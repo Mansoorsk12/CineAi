@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
   Bookmark,
-  Check,
   Clapperboard,
   Compass,
   Film,
@@ -45,11 +44,9 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { to: "/", label: "Home", icon: Home },
   { to: "/movies", label: "Movies", icon: Film },
-  { to: "/search", label: "Search", icon: Search },
   { to: "/series", label: "Series", icon: Clapperboard },
-  { to: "/watchlist", label: "Watchlist", icon: Bookmark },
+  { to: "/watchlist", label: "My List", icon: Bookmark },
   { to: "/favourites", label: "Favourites", icon: Heart },
-  { to: "/watched", label: "Watched", icon: Check },
   { to: "/genres", label: "Genres", icon: Theater },
   { to: "/discover", label: "Discover", icon: Compass },
 ] as const;
@@ -101,6 +98,7 @@ export function Navbar() {
               </Link>
             </li>
           ))}
+          {!isAdmin && (
           <li>
             <Link
               to="/requests"
@@ -109,6 +107,7 @@ export function Navbar() {
               Request
             </Link>
           </li>
+          )}
           {isAdmin && (
             <li>
               <Link
@@ -133,7 +132,7 @@ export function Navbar() {
           </Button>
 
           <Button size="icon" variant="ghost" asChild aria-label="Search">
-            <Link to="/search">
+            <Link to="/discover">
               <Search className="size-4" aria-hidden />
             </Link>
           </Button>
@@ -267,7 +266,7 @@ export function Navbar() {
                     <Clapperboard className="size-4" aria-hidden /> AI Assistant
                   </Link>
                 </li>
-                {EXTRA.map(({ to, label, icon: Icon }) => (
+                {!isAdmin && EXTRA.map(({ to, label, icon: Icon }) => (
                   <li key={label}>
                     <Link
                       to={to}

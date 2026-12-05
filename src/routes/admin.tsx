@@ -40,6 +40,7 @@ import {
 } from "@/lib/admin.functions";
 import type { MediaRequestRow } from "@/lib/requests.functions";
 import type { MediaItem } from "@/lib/media-types";
+import { ReviewTab } from "@/components/ReviewTab";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/admin")({
@@ -95,9 +96,10 @@ function AdminDashboard() {
   const queryClient = useQueryClient();
   const [syncing, setSyncing] = useState<string | null>(null);
 
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, error } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: () => statsFn(),
+    refetchInterval: 15_000,
   });
 
   const runSync = async (mode: "daily" | "telugu" | "all") => {
@@ -124,13 +126,13 @@ function AdminDashboard() {
           </h1>
           <p className="text-sm text-muted-foreground">Catalogue, requests and sync controls.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["daily", "telugu", "all"] as const).map((mode) => (
             <Button
               key={mode}
               variant="secondary"
               size="sm"
-              className="gap-1.5 rounded-full capitalize"
+              className="gap-1.5 rounded-full"
               disabled={syncing !== null}
               onClick={() => void runSync(mode)}
             >
@@ -139,7 +141,7 @@ function AdminDashboard() {
               ) : (
                 <RefreshCw className="size-3.5" aria-hidden />
               )}
-              {mode} sync
+              {mode === "daily" ? "Check TMDB now" : mode === "telugu" ? "Telugu only" : "All languages"}
             </Button>
           ))}
         </div>
@@ -151,17 +153,21 @@ function AdminDashboard() {
             <Skeleton key={i} className="h-24 rounded-2xl" />
           ))}
         </div>
+      ) : error ? (
+        <p role="alert" className="rounded-2xl border bg-card p-4 text-sm text-destructive">
+          Could not load the counts: {error.message}
+        </p>
       ) : stats ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Movies" value={stats.movies} />
-            <Stat label="Series" value={stats.series} />
+            <Stat label="New titles waiting" value={stats.newPending} highlight={stats.newPending > 0} />
+            <Stat label="Movies on site" value={stats.movies} />
+            <Stat label="Series on site" value={stats.series} />
+            <Stat label="Added (last 7 days)" value={stats.recentlyImported} />
             <Stat label="Telugu movies" value={stats.teluguMovies} />
             <Stat label="Telugu series" value={stats.teluguSeries} />
-            <Stat label="Imported (7d)" value={stats.recentlyImported} />
-            <Stat label="Hidden" value={stats.hidden} />
-            <Stat label="Featured" value={stats.featured} />
-            <Stat label="Pending requests" value={stats.pending} highlight={stats.pending > 0} />
+            <Stat label="Rejected titles" value={stats.newRejected} />
+            <Stat label="User requests waiting" value={stats.pending} highlight={stats.pending > 0} />
           </div>
 
           {stats.lastSync && (
@@ -175,11 +181,20 @@ function AdminDashboard() {
         </>
       ) : null}
 
-      <Tabs defaultValue="requests">
+      <p className="text-sm text-muted-foreground">
+        How it works: new titles from TMDB wait in <b>New titles</b>. Choose Add, Pending or Reject,
+        then press <b>Save changes</b>. Only added titles appear on the site.
+      </p>
+
+      <Tabs defaultValue="new">
         <TabsList>
-          <TabsTrigger value="requests">Requests</TabsTrigger>
+          <TabsTrigger value="new">New titles{stats?.newPending ? ` (${stats.newPending})` : ""}</TabsTrigger>
+          <TabsTrigger value="requests">User requests</TabsTrigger>
           <TabsTrigger value="catalogue">Catalogue</TabsTrigger>
         </TabsList>
+        <TabsContent value="new" className="pt-4">
+          <ReviewTab />
+        </TabsContent>
         <TabsContent value="requests" className="pt-4">
           <RequestsTab />
         </TabsContent>

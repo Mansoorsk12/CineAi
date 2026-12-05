@@ -58,7 +58,13 @@ export async function importOne(
   const { error } = await supabaseAdmin
     .from("media_items")
     .upsert(
-      { ...row, cast_members: row.cast_members as unknown as Json, source },
+      {
+        ...row,
+        cast_members: row.cast_members as unknown as Json,
+        source,
+        // New titles from other sources are set to "pending" by the database.
+        ...(source === "request" ? { review_status: "approved", hidden: false } : {}),
+      },
       { onConflict: "media_type,tmdb_id" },
     );
 

@@ -27,6 +27,7 @@ async function authorize(token: string | null): Promise<boolean> {
 async function handle(request: Request): Promise<Response> {
   const token =
     request.headers.get("x-cron-token") ??
+    request.headers.get("authorization")?.replace(/^Bearer /, "") ??
     new URL(request.url).searchParams.get("token");
 
   if (!(await authorize(token))) {

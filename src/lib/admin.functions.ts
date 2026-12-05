@@ -40,6 +40,8 @@ export interface AdminStats {
   recentlyImported: number;
   hidden: number;
   featured: number;
+  newPending: number;
+  newRejected: number;
   pending: number;
   approved: number;
   rejected: number;
@@ -62,7 +64,11 @@ export const getAdminStats = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<AdminStats> => {
     await assertAdmin(context);
     const db = context.supabase;
-    const count = (q: any) => q.then((r: any) => r.count ?? 0);
+    const count = (q: any) =>
+      q.then((r: any) => {
+        if (r.error) throw new Error(`Could not count: ${r.error.message}`);
+        return r.count ?? 0;
+      });
     const c = (build: (q: any) => any) =>
       count(build(db.from("media_items").select("id", { count: "exact", head: true })));
     const rc = (status: string) =>
@@ -75,13 +81,13 @@ export const getAdminStats = createServerFn({ method: "GET" })
 
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
-    const [movies, series, tm, ts, recent, hidden, featured, pending, reviewing, approved, rejected, sync] =
+    const [movies, series, tm, ts, recent, hidden, featured, pending, reviewing, approved, rejected, sync, newPending, newRejected] =
       await Promise.all([
-        c((q) => q.eq("media_type", "movie")),
-        c((q) => q.eq("media_type", "tv")),
-        c((q) => q.eq("media_type", "movie").eq("language", "Telugu")),
-        c((q) => q.eq("media_type", "tv").eq("language", "Telugu")),
-        c((q) => q.gt("first_imported_at", weekAgo)),
+        c((q) => q.eq("media_type", "movie").eq("hidden", false)),
+        c((q) => q.eq("media_type", "tv").eq("hidden", false)),
+        c((q) => q.eq("media_type", "movie").eq("language", "Telugu").eq("hidden", false)),
+        c((q) => q.eq("media_type", "tv").eq("language", "Telugu").eq("hidden", false)),
+        c((q) => q.gt("first_imported_at", weekAgo).eq("hidden", false)),
         c((q) => q.eq("hidden", true)),
         c((q) => q.eq("featured", true)),
         rc("pending"),
@@ -94,6 +100,8 @@ export const getAdminStats = createServerFn({ method: "GET" })
           .order("started_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
+        c((q) => q.eq("review_status", "pending")),
+        c((q) => q.eq("review_status", "rejected")),
       ]);
 
     return {
@@ -104,6 +112,8 @@ export const getAdminStats = createServerFn({ method: "GET" })
       recentlyImported: recent,
       hidden,
       featured,
+      newPending,
+      newRejected,
       pending: pending + reviewing,
       approved,
       rejected,
@@ -209,6 +219,7 @@ export const updateMediaItem = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
     await assertAdmin(context);
     const patch: {
+      review_status?: string;
       hidden?: boolean;
       featured?: boolean;
       title?: string;
@@ -217,7 +228,10 @@ export const updateMediaItem = createServerFn({ method: "POST" })
       industry?: string;
       trailer_key?: string;
     } = {};
-    if (data.hidden !== undefined) patch.hidden = data.hidden;
+    if (data.hidden !== undefined) {
+      patch.hidden = data.hidden;
+      patch.review_status = data.hidden ? "rejected" : "approved";
+    }
     if (data.featured !== undefined) patch.featured = data.featured;
     if (data.title !== undefined) patch.title = data.title;
     if (data.overview !== undefined) patch.overview = data.overview;
@@ -278,4 +292,59 @@ export const triggerSync = createServerFn({ method: "POST" })
       failed: r.failed,
       errors: r.errors.slice(0, 10),
     };
+  });
+
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
+/** New titles waiting for the admin's decision. */
+export const listReviewQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { status: ReviewStatus; page?: number }) => ({
+    status: input.status,
+    page: Math.max(1, Number(input.page ?? 1)),
+  }))
+  .handler(async ({ data, context }): Promise<{ items: MediaItem[]; total: number }> => {
+    await assertAdmin(context);
+    const size = 20;
+    const { data: rows, count, error } = await context.supabase
+      .from("media_items")
+      .select(MEDIA_SELECT, { count: "exact" })
+      .eq("review_status", data.status)
+      .order("first_imported_at", { ascending: false })
+      .order("id")
+      .range((data.page - 1) * size, data.page * size - 1);
+    if (error) throw new Error(error.message);
+    return { items: (rows ?? []) as unknown as MediaItem[], total: count ?? 0 };
+  });
+
+/** Save the admin's Add / Pending / Reject choices in one go. */
+export const saveReviews = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { changes: { id: string; status: ReviewStatus }[] }) => ({
+    changes: input.changes
+      .filter((c) => ["pending", "approved", "rejected"].includes(c.status))
+      .slice(0, 200),
+  }))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; saved: number; error?: string }> => {
+    await assertAdmin(context);
+    let saved = 0;
+    for (const status of ["approved", "pending", "rejected"] as const) {
+      const ids = data.changes.filter((c) => c.status === status).map((c) => c.id);
+      if (!ids.length) continue;
+      const { data: rows, error } = await context.supabase
+        .from("media_items")
+        .update({
+          review_status: status,
+          hidden: status !== "approved",
+          // Newly added titles appear first on the site.
+          ...(status === "approved" ? { first_imported_at: new Date().toISOString() } : {}),
+        })
+        .in("id", ids)
+        .select("id");
+      if (error) return { ok: false, saved, error: error.message };
+      saved += rows?.length ?? 0;
+    }
+    if (saved < data.changes.length)
+      return { ok: false, saved, error: "Some titles could not be saved." };
+    return { ok: true, saved };
   });

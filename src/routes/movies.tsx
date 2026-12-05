@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Film } from "lucide-react";
 
 import { AppShell } from "@/components/AppShell";
@@ -13,9 +13,6 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 
 import { CATALOG } from "@/data/catalog";
-import { getRemoteMovies } from "@/data/remote-catalog";
-
-import type { Title } from "@/data/catalog";
 
 export const Route = createFileRoute("/movies")({
   head: () => ({
@@ -43,45 +40,9 @@ function MoviesPage() {
   const [filters, setFilters] =
     useState<Filters>(emptyFilters);
 
-  const [movies, setMovies] =
-    useState<Title[]>(
-      CATALOG.filter(
-        (t) => t.kind === "movie",
-      ),
-    );
-
-  const [loading, setLoading] =
-    useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const remote =
-        await getRemoteMovies();
-
-      if (
-        !cancelled &&
-        remote.length > 0
-      ) {
-        setMovies(remote);
-      }
-
-      if (!cancelled) {
-        setLoading(false);
-      }
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const results = useMemo(
-    () => applyFilters(movies, filters),
-    [movies, filters],
+  const results = applyFilters(
+    CATALOG.filter((t) => t.kind === "movie"),
+    filters,
   );
 
   return (
@@ -92,9 +53,7 @@ function MoviesPage() {
         </h1>
 
         <p className="text-sm text-muted-foreground">
-          {loading
-            ? "Loading movies…"
-            : `${results.length} titles`}
+          {results.length} titles
         </p>
       </header>
 
@@ -115,8 +74,8 @@ function MoviesPage() {
           }
           title="No results found"
           description="Try loosening a filter or searching for something else."
-          ctaLabel="Go to search"
-          ctaTo="/search"
+          ctaLabel="Go to Discover"
+          ctaTo="/discover"
         />
       )}
     </div>

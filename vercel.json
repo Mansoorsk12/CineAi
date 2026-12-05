@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/public/cron/tmdb-sync", "schedule": "15 2 * * *" }]
+}
